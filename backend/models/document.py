@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 import uuid
+import json
 
 
 class Document(BaseModel):
@@ -68,23 +69,32 @@ class ChunkMetadata(BaseModel):
             "doc_id": self.doc_id,
             "chunk_id": self.chunk_id,
             "text": self.text,
-            "page": self.page,
-            "bbox": self.bbox,
+            "page": str(self.page),
+            "bbox": json.dumps(self.bbox),
             "block_type": self.block_type,
             "section_heading": self.section_heading or "",
             "doc_name": self.doc_name,
-            "token_count": self.token_count,
+            "token_count": str(self.token_count),
         }
     
     @classmethod
     def from_vector_metadata(cls, metadata: dict) -> "ChunkMetadata":
         """Create ChunkMetadata from vector store metadata."""
+        bbox_val = metadata.get("bbox", "[]")
+        if isinstance(bbox_val, str):
+            try:
+                bbox_parsed = json.loads(bbox_val)
+            except json.JSONDecodeError:
+                bbox_parsed = []
+        else:
+            bbox_parsed = bbox_val or []
+
         return cls(
             doc_id=metadata.get("doc_id", ""),
             chunk_id=metadata.get("chunk_id", ""),
             text=metadata.get("text", ""),
             page=int(metadata.get("page", 0)),
-            bbox=metadata.get("bbox", []),
+            bbox=bbox_parsed,
             block_type=metadata.get("block_type", "paragraph"),
             section_heading=metadata.get("section_heading"),
             doc_name=metadata.get("doc_name", ""),

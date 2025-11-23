@@ -6,9 +6,9 @@ import time
 from fastapi import APIRouter, HTTPException
 from typing import Dict, Any
 
-from api.models import QueryRequest, QueryResponse, Citation
-from api.services import OpenAIEmbedder, UpstashVectorStore, GPTAnswerGenerator
-from api.utils import app_logger
+from models import QueryRequest, QueryResponse, Citation
+from services import OpenAIEmbedder, UpstashVectorStore, GPTAnswerGenerator
+from utils import app_logger
 
 router = APIRouter(prefix="/api", tags=["query"])
 
@@ -21,7 +21,7 @@ async def query_documents(request: QueryRequest) -> QueryResponse:
     Workflow:
     1. Embed the query
     2. Retrieve top-k similar chunks from vector store
-    3. Generate answer using GPT-4 with retrieved context
+    3. Generate answer using GPT-5-mini with retrieved context
     4. Extract citations
     5. Return answer with citations
     """

@@ -4,8 +4,8 @@ Vector storage service using Upstash Vector DB.
 
 from typing import List, Dict, Any, Optional
 from upstash_vector import Index
-from api.models import ChunkMetadata
-from api.utils import config, app_logger
+from models import ChunkMetadata
+from utils import config, app_logger
 
 
 class UpstashVectorStore:
@@ -80,12 +80,15 @@ class UpstashVectorStore:
         top_k = top_k or config.TOP_K_CHUNKS
         
         try:
-            results = self.index.query(
-                vector=query_embedding,
-                top_k=top_k,
-                include_metadata=True,
-                filter=filter_dict or {}
-            )
+            query_kwargs = {
+                "vector": query_embedding,
+                "top_k": top_k,
+                "include_metadata": True,
+            }
+            if filter_dict:
+                query_kwargs["filter"] = filter_dict
+
+            results = self.index.query(**query_kwargs)
             
             # Convert results to ChunkMetadata objects
             chunks = []

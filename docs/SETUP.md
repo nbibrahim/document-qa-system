@@ -1,6 +1,6 @@
 # Intelligent Document Q&A System (Phase 1)
 
-A production-grade document question-answering system powered by NLP, OpenAI GPT-4, and Upstash Vector DB. Upload PDFs, images, or Word documents and ask natural-language questions to get AI-generated answers with citations.
+A production-grade document question-answering system powered by NLP, OpenAI GPT-5-mini, and Upstash Vector DB. Upload PDFs, images, or Word documents and ask natural-language questions to get AI-generated answers with citations.
 
 **Course:** COMP 4750 — Natural Language Processing  
 **Phase:** Phase 1 (Core Pipeline & Foundation)
@@ -12,7 +12,7 @@ A production-grade document question-answering system powered by NLP, OpenAI GPT
 - 📄 **Multi-format support**: PDF, PNG/JPG, DOCX
 - 🧠 **Layout-aware parsing**: Preserves document structure (paragraphs, tables, headings)
 - 🔍 **Semantic search**: Dense embeddings via OpenAI `text-embedding-3-large`
-- 💬 **GPT-4 answers**: Context-aware responses with inline citations
+- 💬 **GPT-5-mini answers**: Context-aware responses with inline citations
 - 🎨 **Modern UI**: Clean Next.js + Tailwind interface
 - ⚡ **Fast & reliable**: Upstash serverless vector DB, no local infrastructure
 
@@ -48,7 +48,7 @@ You'll need accounts and API keys from:
 
 1. **OpenAI** ([platform.openai.com](https://platform.openai.com))
    - Create account, add payment method
-   - Generate API key with access to `gpt-4` and embeddings
+   - Generate API key with access to `gpt-5-mini` and embeddings
    - Copy `OPENAI_API_KEY`
 
 2. **Upstash Vector** ([console.upstash.com](https://console.upstash.com))
@@ -162,7 +162,7 @@ npm run next-dev
 3. **Ask a question**:
    - Type your question in the text area
    - Click "Ask"
-   - Wait 3-5 seconds for GPT-4 to generate an answer
+   - Wait 3-5 seconds for gpt-5-mini to generate an answer
 
 4. **View citations**:
    - Citations appear as `[chunk_X]` tags in the answer
@@ -207,7 +207,7 @@ nextjs-fastapi/
 │   │   ├── chunk_builder.py       # Layout-aware chunking
 │   │   ├── embedding_service.py   # OpenAI embeddings
 │   │   ├── vector_store.py        # Upstash Vector client
-│   │   └── answer_generator.py    # GPT-4 answer generation
+│   │   └── answer_generator.py    # gpt-5-mini answer generation
 │   └── utils/                # Shared utilities
 │       ├── config.py         # Environment config
 │       └── logger.py         # Structured logging
@@ -305,7 +305,7 @@ nextjs-fastapi/
 | Backend | FastAPI, Python 3.11, Pydantic | Async API server |
 | Document Parsing | Unstructured.io API | Extract text + layout |
 | Embeddings | OpenAI `text-embedding-3-large` | 1536-dim vectors |
-| LLM | OpenAI GPT-4 | Answer generation |
+| LLM | OpenAI gpt-5-mini | Answer generation |
 | Vector DB | Upstash Vector (serverless) | Semantic search |
 | Utilities | tiktoken, python-dotenv | Tokenization, env config |
 
@@ -314,13 +314,6 @@ nextjs-fastapi/
 ## License
 
 MIT License - see LICENSE file
-
----
-
-## Contributors
-
-- Nurul Bibrahim Ibrahim
-- [Add team members]
 
 ---
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "@/utils/cn";
+import { cn } from "@/lib/utils";
+import { Copy, Check, ChevronDown, Quote, FileText, ExternalLink } from "lucide-react";
 
 interface Citation {
   chunk_id: string;
@@ -14,120 +15,99 @@ interface Citation {
 
 interface CitationCardProps {
   citation: Citation;
+  index?: number;
 }
 
-export default function CitationCard({ citation }: CitationCardProps) {
+export default function CitationCard({ citation, index }: CitationCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
 
-  const handleCopy = () => {
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
     navigator.clipboard.writeText(citation.text);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
 
-  const truncateText = (text: string, maxLength: number = 200) => {
-    if (text.length <= maxLength) return text;
-    return text.substring(0, maxLength) + "...";
-  };
-
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
-      {/* Header - always visible */}
+    <div 
+      className={cn(
+        "group border rounded-xl transition-all duration-200 overflow-hidden",
+        isExpanded 
+          ? "bg-card border-primary/30 shadow-lg ring-1 ring-primary/10" 
+          : "bg-card/40 border-border/60 hover:border-border hover:bg-card/60"
+      )}
+    >
+      {/* Header */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-4 py-3 flex items-center justify-between bg-gray-50 hover:bg-gray-100 transition-colors"
+        className="w-full px-4 py-3.5 flex items-start gap-4 text-left relative"
       >
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-emerald-100 text-emerald-800">
-            {citation.chunk_id}
-          </span>
-          <span className="text-sm text-gray-600">
-            {citation.doc_name} · Page {citation.page}
-          </span>
+        {/* Number Badge */}
+        {index !== undefined && (
+          <div className={cn(
+            "flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors mt-0.5",
+            isExpanded 
+              ? "bg-primary text-primary-foreground" 
+              : "bg-secondary text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary"
+          )}>
+            {index}
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+             <FileText className="w-3.5 h-3.5 text-muted-foreground" />
+             <h4 className="text-sm font-medium text-foreground truncate max-w-[200px] sm:max-w-md" title={citation.doc_name}>
+               {citation.doc_name}
+             </h4>
+             <span className="text-xs text-muted-foreground">•</span>
+             <span className="text-xs text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded">
+               Page {citation.page}
+             </span>
+          </div>
+          
+          <p className="text-xs text-muted-foreground line-clamp-1 font-mono opacity-80">
+            {citation.text}
+          </p>
         </div>
         
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={cn(
-            "transition-transform",
-            isExpanded ? "rotate-180" : ""
-          )}
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
+        <ChevronDown className={cn(
+          "w-4 h-4 text-muted-foreground transition-transform duration-200 mt-1",
+          isExpanded && "rotate-180 text-primary"
+        )} />
       </button>
 
-      {/* Expanded content */}
+      {/* Content */}
       {isExpanded && (
-        <div className="p-4 border-t border-gray-200">
-          {/* Metadata */}
-          <div className="flex flex-wrap gap-2 mb-3">
-            <span className="inline-flex items-center px-2 py-1 rounded text-xs bg-blue-50 text-blue-700">
-              Type: {citation.block_type}
-            </span>
-            {citation.bbox.length === 4 && (
-              <span className="inline-flex items-center px-2 py-1 rounded text-xs bg-purple-50 text-purple-700">
-                BBox: [{citation.bbox.map((b) => b.toFixed(0)).join(", ")}]
-              </span>
-            )}
-          </div>
-
-          {/* Text content */}
-          <div className="mb-3">
-            <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-              {citation.text}
+        <div className="px-4 pb-4 pt-0 animate-in slide-in-from-top-2 duration-200">
+          <div className="relative p-4 mt-2 rounded-lg bg-secondary/30 border border-border/50 group-hover:border-border transition-colors">
+            <Quote className="absolute top-3 left-3 w-4 h-4 text-primary/20" />
+            <p className="text-sm text-foreground/90 leading-relaxed pl-6 italic">
+              "{citation.text}"
             </p>
           </div>
+          
+          <div className="flex items-center justify-between mt-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-medium px-2 py-1 rounded-full bg-secondary text-secondary-foreground uppercase tracking-wider border border-border/50">
+                {citation.block_type}
+              </span>
+            </div>
 
-          {/* Actions */}
-          <div className="flex gap-2">
             <button
               onClick={handleCopy}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-gray-700 bg-gray-100 rounded hover:bg-gray-200 transition-colors"
+              className="flex items-center gap-2 text-xs font-medium text-foreground bg-secondary border border-border/50 hover:bg-secondary/80 hover:border-primary/30 transition-all px-3 py-1.5 rounded-md shadow-sm z-10"
             >
               {isCopied ? (
                 <>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  Copied!
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  Copied
                 </>
               ) : (
                 <>
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>
-                  Copy text
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Quote
                 </>
               )}
             </button>
@@ -137,4 +117,3 @@ export default function CitationCard({ citation }: CitationCardProps) {
     </div>
   );
 }
-

@@ -45,7 +45,7 @@ We adopt RAG as the foundation yet add lightweight, purpose-driven NLP steps to 
    - Weighted score fusion for candidate selection.  
 4. **Hybrid Reranker:** Re-score top 20 candidates using `cross-encoder/ms-marco-MiniLM-L-6-v2`; retain top 5.  
 5. **Query Planner:** Analyze user queries with `spaCy` dependency parsing and clause segmentation, detect multi-hop references, and orchestrate sequential retrieval calls.  
-6. **Answering + Confidence Gate:** Prompt GPT-4.1 (or GPT-4o) using reranked context. Compute citation overlap; low overlap triggers regeneration or an extractive fallback (`distilbert-base-uncased-distilled-squad`).  
+6. **Answering + Confidence Gate:** Prompt GPT-5-mini using reranked context. Compute citation overlap; low overlap triggers regeneration or an extractive fallback (`distilbert-base-uncased-distilled-squad`).  
 7. **UI & Reporting:** Streamlit front-end showing answer, citations, highlighted evidence, confidence meter, and retrieval diagnostics.
 
 ---
@@ -111,7 +111,7 @@ These components together constitute the “non-generic” NLP work expected in 
 
 - **Languages:** Python 3.11 (backend + processing), TypeScript (optional for custom components in Streamlit).  
 - **Frameworks:** FastAPI (API), Streamlit (UI), Celery (optional for async ingestion).  
-- **Libraries / Models:** `pdfminer.six`, `pytesseract`, `layoutparser`, `sentence-transformers`, `spaCy`, `yaake`, `Qdrant-client`, `Elasticsearch`, OpenAI GPT-4.1.  
+- **Libraries / Models:** `pdfminer.six`, `pytesseract`, `layoutparser`, `sentence-transformers`, `spaCy`, `yaake`, `Qdrant-client`, `Elasticsearch`, OpenAI GPT-5-mini.
 - **Storage:** `Qdrant` for embeddings, `Elasticsearch` for lexical index, `PostgreSQL` for metadata + logs.  
 - **Deployment:** Docker Compose for local orchestration; optional Railway/Render for demo hosting.
 

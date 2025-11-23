@@ -1,6 +1,6 @@
 # Intelligent Document Q&A System
 
-**NLP-powered document question-answering with layout-aware parsing and GPT-4**
+**NLP-powered document question-answering with layout-aware parsing and GPT-5-mini**
 
 A production-grade system for uploading documents (PDF, images, DOCX) and asking natural-language questions to receive AI-generated answers with precise citations.
 
@@ -47,7 +47,7 @@ may-project/
 - 📄 **Multi-format document support**: PDF, PNG/JPG, DOCX
 - 🧠 **Layout-aware parsing**: Uses Unstructured.io to preserve document structure
 - 🔍 **Semantic search**: Dense embeddings via OpenAI `text-embedding-3-large`
-- 💬 **GPT-4 answers**: Context-aware responses with inline `[chunk_id]` citations
+- 💬 **GPT-5-mini answers**: Context-aware responses with inline `[chunk_id]` citations
 - 📊 **Citation transparency**: Every answer references specific document sections
 - ⚡ **Serverless vector DB**: Upstash Vector (no local infrastructure needed)
 
@@ -65,7 +65,7 @@ may-project/
 ### Prerequisites
 - **Node.js** 18+ and **Python** 3.11+
 - API keys from:
-  - OpenAI (GPT-4 + embeddings)
+  - OpenAI (GPT-5-mini + embeddings)
   - Upstash Vector
   - Unstructured.io
 
@@ -123,7 +123,7 @@ npm run dev
 ┌───▼────┐  ┌────▼─────┐  ┌──────▼─────┐  ┌──▼──────┐
 │Unstruct│  │  OpenAI  │  │  Upstash   │  │ Logging │
 │ured.io │  │Embeddings│  │   Vector   │  │ & Conf  │
-│        │  │  + GPT-4 │  │     DB     │  │         │
+│        │  │  + GPT-5-mini │  │     DB     │  │         │
 └────────┘  └──────────┘  └────────────┘  └─────────┘
 ```
 
@@ -134,7 +134,7 @@ npm run dev
 4. **Embed**: OpenAI generates 1536-dim vectors per chunk
 5. **Index**: Upstash Vector stores embeddings + metadata
 6. **Query**: User asks question → embed query → cosine search → top-5 chunks
-7. **Generate**: GPT-4 composes answer citing `[chunk_X]` IDs
+7. **Generate**: GPT-5-mini composes answer citing `[chunk_X]` IDs
 8. **Display**: UI shows answer with expandable citations
 
 ---
@@ -145,7 +145,7 @@ npm run dev
 - Core pipeline: upload → parse → chunk → embed → query → answer
 - Layout-aware metadata preserved
 - Basic dense retrieval (cosine similarity)
-- GPT-4 answer generation with citations
+- GPT-5-mini answer generation with citations
 
 ### 🔄 Phase 2 (Planned)
 - **Hybrid retrieval**: BM25 (Elasticsearch) + YAKE keywords
@@ -186,16 +186,6 @@ This project demonstrates:
 - **`nextjs-fastapi/README.md`**: Detailed installation and usage guide
 - **`nextjs-fastapi/TESTING.md`**: Manual testing procedures
 - **`project-proposal.md`**: Academic project proposal
-
----
-
-## Team
-
-- **Nurul Bibrahim Ibrahim** - Lead Developer
-- [Add team members here]
-
-**Course Instructor:** [Name]  
-**Institution:** [University]
 
 ---
 

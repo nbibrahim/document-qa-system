@@ -4,24 +4,28 @@ Document upload and management endpoints.
 
 import os
 import shutil
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Body
 from typing import List, Dict, Any
 from datetime import datetime
 
-from api.models import Document
-from api.services import (
+from models import Document
+from services import (
     UnstructuredParser,
     ChunkBuilder,
     OpenAIEmbedder,
     UpstashVectorStore
 )
-from api.utils import config, app_logger
+from utils import config, app_logger
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 # In-memory document store (for Phase 1)
 # In production, this would be a database
 document_store: Dict[str, Document] = {}
+
+# Directory containing sample documents
+# Assuming sample-docs is in the project root, one level up from backend/routes/
+SAMPLE_DOCS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../sample-docs"))
 
 
 def validate_file(file: UploadFile) -> None:
@@ -65,49 +69,27 @@ def get_file_type(filename: str) -> str:
         return "unknown"
 
 
-@router.post("/upload")
-async def upload_document(file: UploadFile = File(...)) -> Dict[str, Any]:
+async def _process_document_file(file_path: str, filename: str) -> Dict[str, Any]:
     """
-    Upload and process a document.
-    
-    Workflow:
-    1. Validate file
-    2. Save temporarily
-    3. Parse with Unstructured.io
-    4. Build chunks
-    5. Generate embeddings
-    6. Store in vector DB
-    7. Return document metadata
+    Internal helper to process a document file from a path.
     """
     logger = app_logger
-    logger.info(f"Received upload request for file: {file.filename}")
-    
-    # Validate file
-    validate_file(file)
     
     # Create document record
     doc = Document(
-        filename=file.filename or "unknown",
-        file_type=get_file_type(file.filename or ""),
+        filename=filename,
+        file_type=get_file_type(filename),
         status="processing"
     )
     document_store[doc.doc_id] = doc
     
-    temp_file_path = None
-    
     try:
-        # Save file temporarily
-        temp_dir = config.get_temp_upload_dir()
-        temp_file_path = os.path.join(temp_dir, f"{doc.doc_id}_{file.filename}")
-        
-        with open(temp_file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-        
-        logger.info(f"Saved file temporarily to: {temp_file_path}")
-        
         # Parse document
         parser = UnstructuredParser()
-        elements = parser.parse(temp_file_path)
+        # Note: we use the file_path directly here. 
+        # If it's an upload, it should be the temp path.
+        # If it's a sample, it should be the sample path.
+        elements = parser.parse(file_path)
         
         if not elements:
             raise Exception("No content extracted from document")
@@ -168,7 +150,41 @@ async def upload_document(file: UploadFile = File(...)) -> Dict[str, Any]:
             status_code=500,
             detail=f"Failed to process document: {str(e)}"
         )
+
+
+@router.post("/upload")
+async def upload_document(file: UploadFile = File(...)) -> Dict[str, Any]:
+    """
+    Upload and process a document.
+    """
+    logger = app_logger
+    logger.info(f"Received upload request for file: {file.filename}")
     
+    # Validate file
+    validate_file(file)
+    
+    temp_file_path = None
+    
+    try:
+        # Create doc_id early just for temp filename (will be created properly in _process_document_file too but that's ok)
+        # Actually, _process_document_file creates a NEW Document instance with a new ID.
+        # To avoid double ID generation or issues, we can't easily pass the ID in without changing the helper signature.
+        # BUT, since _process_document_file is the one that records it in document_store, we should rely on THAT ID.
+        # We just need a temp filename here.
+        
+        import uuid
+        temp_id = str(uuid.uuid4())
+        temp_dir = config.get_temp_upload_dir()
+        temp_file_path = os.path.join(temp_dir, f"{temp_id}_{file.filename}")
+        
+        with open(temp_file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+        
+        logger.info(f"Saved file temporarily to: {temp_file_path}")
+        
+        # Process the file
+        return await _process_document_file(temp_file_path, file.filename or "unknown")
+
     finally:
         # Clean up temporary file
         if temp_file_path and os.path.exists(temp_file_path):
@@ -177,6 +193,42 @@ async def upload_document(file: UploadFile = File(...)) -> Dict[str, Any]:
                 logger.info(f"Cleaned up temporary file: {temp_file_path}")
             except Exception as e:
                 logger.warning(f"Failed to delete temporary file: {e}")
+
+
+@router.get("/samples")
+async def list_sample_documents() -> Dict[str, List[str]]:
+    """List available sample documents."""
+    try:
+        if not os.path.exists(SAMPLE_DOCS_DIR):
+            app_logger.warning(f"Sample directory not found: {SAMPLE_DOCS_DIR}")
+            return {"samples": []}
+            
+        samples = [
+            f for f in os.listdir(SAMPLE_DOCS_DIR) 
+            if os.path.isfile(os.path.join(SAMPLE_DOCS_DIR, f)) and 
+            os.path.splitext(f)[1].lower() in config.ALLOWED_EXTENSIONS
+        ]
+        samples.sort()
+        return {"samples": samples}
+    except Exception as e:
+        app_logger.error(f"Error listing samples: {e}")
+        return {"samples": []}
+
+
+@router.post("/samples/load")
+async def load_sample_document(payload: Dict[str, str] = Body(...)) -> Dict[str, Any]:
+    """Load and process a sample document."""
+    filename = payload.get("filename")
+    if not filename:
+        raise HTTPException(status_code=400, detail="Filename required")
+        
+    file_path = os.path.join(SAMPLE_DOCS_DIR, filename)
+    
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Sample document not found")
+        
+    app_logger.info(f"Loading sample document: {filename}")
+    return await _process_document_file(file_path, filename)
 
 
 @router.get("")
@@ -198,6 +250,35 @@ async def list_documents() -> Dict[str, List[Dict[str, Any]]]:
     documents.sort(key=lambda x: x["uploaded_at"], reverse=True)
     
     return {"documents": documents}
+
+
+@router.delete("/clear")
+async def clear_all_documents() -> Dict[str, Any]:
+    """Clear all documents and reset the vector store."""
+    try:
+        # Reset vector store
+        vector_store = UpstashVectorStore()
+        vector_store.reset()
+        
+        # Get count before clearing
+        deleted_count = len(document_store)
+        
+        # Clear in-memory store
+        document_store.clear()
+        
+        app_logger.warning("All documents cleared from the system")
+        
+        return {
+            "message": "All documents and embeddings cleared",
+            "deleted_count": deleted_count
+        }
+    
+    except Exception as e:
+        app_logger.error(f"Error clearing documents: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to clear documents: {str(e)}"
+        )
 
 
 @router.delete("/{doc_id}")
@@ -229,33 +310,3 @@ async def delete_document(doc_id: str) -> Dict[str, str]:
             status_code=500,
             detail=f"Failed to delete document: {str(e)}"
         )
-
-
-@router.delete("/clear")
-async def clear_all_documents() -> Dict[str, Any]:
-    """Clear all documents and reset the vector store."""
-    try:
-        # Reset vector store
-        vector_store = UpstashVectorStore()
-        vector_store.reset()
-        
-        # Get count before clearing
-        deleted_count = len(document_store)
-        
-        # Clear in-memory store
-        document_store.clear()
-        
-        app_logger.warning("All documents cleared from the system")
-        
-        return {
-            "message": "All documents and embeddings cleared",
-            "deleted_count": deleted_count
-        }
-    
-    except Exception as e:
-        app_logger.error(f"Error clearing documents: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to clear documents: {str(e)}"
-        )
-

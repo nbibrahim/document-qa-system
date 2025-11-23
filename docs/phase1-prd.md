@@ -16,7 +16,7 @@ Phase 1 establishes the foundational infrastructure for the Intelligent Document
 - Chunk content intelligently while preserving bounding boxes, page numbers, and block types
 - Generate dense embeddings and store them in Upstash Vector DB
 - Perform baseline cosine-similarity retrieval against user queries
-- Call OpenAI GPT-4 to generate context-aware answers with chunk citations
+- Call OpenAI gpt-5-mini to generate context-aware answers with chunk citations
 - Display results in a polished Next.js + Tailwind interface with expandable citation previews
 
 **What Phase 1 Does NOT Do (reserved for Phases 2 & 3):**
@@ -37,7 +37,7 @@ Phase 1 is considered **complete** when:
 2. ✅ Documents are parsed and chunked with layout metadata (section, bbox, page, block_type) persisted
 3. ✅ Chunks are embedded using OpenAI `text-embedding-3-large` and stored in Upstash Vector
 4. ✅ Users can submit a natural-language query and receive semantically relevant chunks (top-5)
-5. ✅ GPT-4 generates an answer referencing chunk IDs, displayed in the UI with expandable citations
+5. ✅ gpt-5-mini generates an answer referencing chunk IDs, displayed in the UI with expandable citations
 6. ✅ The system logs all pipeline stages (ingestion, embedding, retrieval, generation) for debugging
 7. ✅ End-to-end latency for a typical query is < 5 seconds (excluding file upload)
 8. ✅ The codebase follows clean architecture patterns, is well-documented, and runs reliably via `npm run dev`
@@ -64,7 +64,7 @@ Phase 1 is considered **complete** when:
   - Cosine similarity search returning top-5 chunks per query
 
 - **Answer Generation:**
-  - Compose GPT-4 prompt with user query + top-5 retrieved chunks
+  - Compose gpt-5-mini prompt with user query + top-5 retrieved chunks
   - Instruct GPT to cite chunk IDs inline (e.g., `[chunk_42]`)
   - Return structured response: `{answer: string, citations: [{chunk_id, text, page, bbox}]}`
 
@@ -78,7 +78,7 @@ Phase 1 is considered **complete** when:
   - FastAPI backend (Python 3.11+) with async endpoints
   - Next.js frontend (TypeScript, React Server Components where applicable)
   - Upstash Vector DB (free tier for development)
-  - OpenAI API (GPT-4 + embeddings)
+  - OpenAI API (gpt-5-mini + embeddings)
   - Environment secrets managed via `.env` files (not committed)
 
 ### 3.2 Out of Scope (Phase 1)
@@ -97,7 +97,7 @@ Phase 1 is considered **complete** when:
 - **API Dependencies:** OpenAI API and Unstructured.io API must be available; rate limits respected
 - **Upstash Free Tier:** 10,000 queries/day, 10,000 updates/day (sufficient for development)
 - **No Local Vector DB:** Qdrant/Weaviate/Chroma are NOT used; Upstash Vector is the sole vector store
-- **No Fine-Tuning:** All models (GPT-4, embeddings) used as-is via API
+- **No Fine-Tuning:** All models (gpt-5-mini, embeddings) used as-is via API
 - **Single-Document Corpus:** Phase 1 assumes all uploaded documents belong to a single corpus; no per-user isolation
 - **Synchronous Embedding:** Documents are embedded synchronously on upload (async job queue deferred to later optimization)
 - **Browser Support:** Modern Chrome/Firefox/Safari; no IE11 compatibility required
@@ -125,7 +125,7 @@ _As a user, I want to type a natural-language question so I can get an answer gr
 - **Acceptance Criteria:**
   - Text input field with placeholder "Ask a question about your documents..."
   - Submit triggers FastAPI `/api/query` endpoint with `{query: string}`
-  - Backend embeds query, retrieves top-5 chunks, calls GPT-4, returns `{answer, citations}`
+- Backend embeds query, retrieves top-5 chunks, calls gpt-5-mini, returns `{answer, citations}`
   - UI displays answer in a readable card with citations as expandable tags
   - Latency from submit to answer display < 5 seconds
 
@@ -184,7 +184,7 @@ _As a user, I want to clear all uploaded documents and start fresh._
   ↓
 [FastAPI] → Retrieve chunk metadata (text, page, bbox, doc_id)
   ↓
-[FastAPI] → Compose GPT-4 prompt:
+[FastAPI] → Compose gpt-5-mini prompt:
             """
             Context:
             [chunk_1] (page 3, paragraph): {text}
@@ -196,7 +196,7 @@ _As a user, I want to clear all uploaded documents and start fresh._
             Answer the question using only the provided context. Cite chunks inline using [chunk_id].
             """
   ↓
-[FastAPI] → Call OpenAI GPT-4 → parse response
+[FastAPI] → Call OpenAI gpt-5-mini → parse response
   ↓
 [FastAPI] → Return {answer: string, citations: [{chunk_id, text, page, bbox, doc_name}]}
   ↓
@@ -347,7 +347,7 @@ _As a user, I want to clear all uploaded documents and start fresh._
 │  │  - ChunkBuilder (layout-aware chunking)                  │   │
 │  │  - EmbeddingService (OpenAI text-embedding-3-large)      │   │
 │  │  - VectorStore (Upstash Vector client)                   │   │
-│  │  - AnswerGenerator (GPT-4 prompt orchestration)          │   │
+│  │  - AnswerGenerator (gpt-5-mini prompt orchestration)        │   │
 │  └─────────────────┬────────────────────────────────────────┘   │
 └────────────────────┼────────────────────────────────────────────┘
                      │
@@ -358,7 +358,7 @@ _As a user, I want to clear all uploaded documents and start fresh._
 │     .io      │ │    API     │ │       DB         │
 │              │ │            │ │                  │
 │ - Parse PDF  │ │ - Embed    │ │ - Store vectors  │
-│ - Extract    │ │ - GPT-4    │ │ - Cosine search  │
+│ - Extract    │ │ - gpt-5-mini  │ │ - Cosine search  │
 │   layout     │ │   answer   │ │ - Metadata       │
 └──────────────┘ └────────────┘ └──────────────────┘
 ```
@@ -430,7 +430,7 @@ class QueryResponse(BaseModel):
 | | Pydantic | Latest | Data validation, schema definition |
 | **Document Processing** | Unstructured.io API | Latest | Cloud-based document parsing, layout detection, no local setup |
 | **Embeddings** | OpenAI API | Latest | `text-embedding-3-large` (1536 dims), industry-leading quality |
-| **LLM** | OpenAI API | Latest | GPT-4 or GPT-4o for answer generation |
+| **LLM** | OpenAI API | Latest | gpt-5-mini (primary) or GPT-5-mini fallback for answer generation |
 | **Vector DB** | Upstash Vector | Latest | Serverless vector DB, no local hosting, REST API, free tier |
 | **Environment** | python-dotenv | Latest | Manage `.env` secrets |
 | | concurrently | 9.0.1 | Run Next.js + FastAPI dev servers simultaneously |
@@ -520,16 +520,18 @@ Instructions:
 
 Answer:"""
 
-    completion = client.chat.completions.create(
-        model="gpt-4",
-        messages=[
+    response = client.responses.create(
+        model="gpt-5-mini",
+        input=[
             {"role": "system", "content": "You are a helpful document assistant."},
             {"role": "user", "content": prompt}
         ],
-        temperature=0.2
+        temperature=0.2,
+        reasoning={"effort": "low"},
+        text={"verbosity": "low"}
     )
     
-    return completion.choices[0].message.content
+    return response.output_text
 ```
 
 #### 5.4.3 Unstructured.io API Integration
@@ -723,7 +725,7 @@ module.exports = {
 | **M2: Document Upload** | - `POST /api/documents/upload` endpoint<br>- Unstructured.io integration<br>- File validation, temp storage<br>- Upload UI component | 8 hours | Upload a PDF → see parsed elements logged |
 | **M3: Chunking + Embedding** | - ChunkBuilder service (layout-aware chunking)<br>- EmbeddingService (OpenAI integration)<br>- VectorStore service (Upstash client) | 8 hours | Upload PDF → chunks stored in Upstash with metadata |
 | **M4: Retrieval** | - `POST /api/query` endpoint<br>- Query embedding + vector search<br>- Return top-5 chunks with metadata | 4 hours | Query "termination clause" → returns relevant chunks |
-| **M5: Answer Generation** | - AnswerGenerator service (GPT-4 prompting)<br>- Citation parsing from GPT response<br>- QueryResponse model | 6 hours | Query → returns answer with `[chunk_id]` citations |
+| **M5: Answer Generation** | - AnswerGenerator service (gpt-5-mini prompting)<br>- Citation parsing from GPT response<br>- QueryResponse model | 6 hours | Query → returns answer with `[chunk_id]` citations |
 | **M6: UI Integration** | - QuestionInput component<br>- AnswerDisplay component<br>- CitationCard component<br>- Wire frontend to FastAPI backend | 8 hours | End-to-end UI flow works (upload → query → answer) |
 | **M7: Document Sidebar** | - `GET /api/documents` endpoint<br>- DocumentSidebar component<br>- `DELETE /api/documents/{doc_id}` endpoint<br>- Clear All functionality | 4 hours | Sidebar shows uploaded docs; delete works |
 | **M8: Polish & Testing** | - Error handling (file too large, API failures)<br>- Loading states, toasts, empty states<br>- Responsive CSS tweaks<br>- Manual end-to-end testing | 6 hours | Stable, polished UX; no crashes on edge cases |
@@ -812,7 +814,7 @@ Phase 1 focuses on integration and manual testing. Unit tests for services (chun
 
 2. **OpenAI** (https://platform.openai.com)
    - Create account, add payment method (pay-as-you-go)
-   - Generate API key with access to `gpt-4` and `text-embedding-3-large`
+   - Generate API key with access to `gpt-5-mini` and `text-embedding-3-large`
    - Copy `OPENAI_API_KEY`
 
 3. **Unstructured.io** (https://unstructured.io)
@@ -926,7 +928,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 **Algorithm:**
 1. Parse document with Unstructured.io → list of elements (paragraphs, tables, headings, etc.)
 2. Group consecutive elements of the same type (e.g., consecutive paragraphs under same heading)
-3. Split groups if total tokens > 512 (using `tiktoken` for GPT-4 tokenization)
+3. Split groups if total tokens > 512 (using `tiktoken` for gpt-5-mini tokenization)
 4. For each chunk, attach metadata:
    - `doc_id`, `chunk_id` (sequential)
    - `page` (from element metadata)

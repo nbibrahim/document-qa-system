@@ -4,7 +4,8 @@ Document parsing service using Unstructured.io API.
 
 import requests
 from typing import List, Dict, Any
-from api.utils import config, app_logger
+from pypdf import PdfReader
+from utils import config, app_logger
 
 
 class UnstructuredParser:
@@ -67,12 +68,18 @@ class UnstructuredParser:
             raise Exception("Document parsing timed out after 60 seconds")
         
         except requests.exceptions.RequestException as e:
-            self.logger.error(f"Error parsing document: {e}")
-            raise Exception(f"Failed to parse document: {str(e)}")
+            self.logger.warning(
+                "Unstructured API unavailable (%s). Falling back to lightweight parser.",
+                e,
+            )
+            return self._fallback_parse(file_path)
         
         except Exception as e:
-            self.logger.error(f"Unexpected error parsing document: {e}")
-            raise
+            self.logger.warning(
+                "Unexpected error parsing document (%s). Falling back to lightweight parser.",
+                e,
+            )
+            return self._fallback_parse(file_path)
     
     @staticmethod
     def extract_text(element: Dict[str, Any]) -> str:
@@ -122,4 +129,52 @@ class UnstructuredParser:
             "Image": "image",
         }
         return type_mapping.get(element_type, "paragraph")
+
+    def _fallback_parse(self, file_path: str) -> List[Dict[str, Any]]:
+        """
+        Minimal parser used when Unstructured API isn't reachable.
+        Currently only supports PDF files using pypdf.
+        """
+        # Check file extension
+        file_lower = file_path.lower()
+        if not file_lower.endswith('.pdf'):
+            self.logger.error(
+                f"Fallback parser only supports PDF files. Got: {file_path}"
+            )
+            raise Exception(
+                f"Unstructured API is unavailable and fallback parser only supports PDF files. "
+                f"Cannot parse {file_path}. Please ensure Unstructured API is accessible or upload a PDF file."
+            )
+        
+        elements: List[Dict[str, Any]] = []
+        try:
+            reader = PdfReader(file_path)
+            for page_index, page in enumerate(reader.pages):
+                raw_text = page.extract_text() or ""
+                paragraphs = [p.strip() for p in raw_text.split("\n\n") if p.strip()]
+                if not paragraphs:
+                    paragraphs = [raw_text.strip()] if raw_text.strip() else []
+
+                for paragraph in paragraphs:
+                    elements.append(
+                        {
+                            "type": "NarrativeText",
+                            "text": paragraph,
+                            "metadata": {
+                                "page_number": page_index + 1,
+                                "coordinates": {},
+                            },
+                        }
+                    )
+            self.logger.info(
+                "Fallback parser extracted %s chunks across %s pages",
+                len(elements),
+                len(reader.pages),
+            )
+            return elements
+        except Exception as e:
+            self.logger.error(f"Fallback PDF parsing failed: {e}")
+            raise Exception(
+                "Failed to parse document via Unstructured API or local fallback."
+            )
 

@@ -1,27 +1,37 @@
 """
-Answer generation service using OpenAI GPT-4.
+Answer generation service using OpenAI GPT-5-mini.
 """
 
 import re
-from typing import List, Tuple
+from typing import List, Tuple, Optional, Literal
 from openai import OpenAI
-from api.models import ChunkMetadata, Citation
-from api.utils import config, app_logger
+from models import ChunkMetadata, Citation
+from utils import config, app_logger
+
+ReasoningEffort = Literal["none", "low", "medium", "high"]
+VerbosityLevel = Literal["low", "medium", "high"]
 
 
 class GPTAnswerGenerator:
-    """Generate answers using GPT-4 with retrieved context."""
+    """Generate answers using GPT-5-mini with retrieved context."""
     
-    def __init__(self):
+    def __init__(
+        self,
+        default_reasoning_effort: ReasoningEffort = "low",
+        default_text_verbosity: VerbosityLevel = "low"
+    ):
         self.client = OpenAI(api_key=config.OPENAI_API_KEY)
-        self.model = "gpt-4"
+        self.model = "gpt-5-mini"
+        self.default_reasoning_effort = default_reasoning_effort
+        self.default_text_verbosity = default_text_verbosity
         self.logger = app_logger
     
     def generate(
         self,
         query: str,
         chunks: List[ChunkMetadata],
-        temperature: float = 0.2
+        reasoning_effort: Optional[ReasoningEffort] = None,
+        text_verbosity: Optional[VerbosityLevel] = None
     ) -> Tuple[str, List[Citation]]:
         """
         Generate an answer with citations.
@@ -29,7 +39,8 @@ class GPTAnswerGenerator:
         Args:
             query: User's question
             chunks: Retrieved context chunks
-            temperature: GPT temperature (lower = more deterministic)
+            reasoning_effort: Override reasoning effort level if needed
+            text_verbosity: Override verbosity level if needed
             
         Returns:
             Tuple of (answer_text, list_of_citations)
@@ -43,25 +54,22 @@ class GPTAnswerGenerator:
         
         # Build prompt
         prompt = self._build_prompt(query, chunks)
+        target_reasoning_effort = reasoning_effort or self.default_reasoning_effort
+        target_text_verbosity = text_verbosity or self.default_text_verbosity
         
         try:
-            # Call GPT-4
-            completion = self.client.chat.completions.create(
+            # Call GPT-5-mini Responses API
+            response = self.client.responses.create(
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a helpful assistant answering questions about uploaded documents."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                temperature=temperature
+                input=prompt,
+                instructions="You are a helpful assistant answering questions about uploaded documents.",
+                reasoning={"effort": target_reasoning_effort},
+                text={"verbosity": target_text_verbosity},
             )
             
-            answer = completion.choices[0].message.content
+            answer = self._extract_response_text(response)
+            if not answer:
+                raise ValueError("Empty response from gpt-5-mini")
             
             self.logger.info(f"Generated answer (length={len(answer)} chars)")
             
@@ -99,9 +107,10 @@ User Question:
 Instructions:
 1. Answer the question using ONLY the information provided in the context above.
 2. Cite your sources by including [chunk_id] inline in your answer wherever you reference information.
-3. If the context does not contain enough information to answer the question, respond with: "I don't have enough information in the provided documents to answer this question."
-4. Be concise, accurate, and professional.
-5. Do not make up information or cite chunks that were not provided.
+3. Place citations immediately after the sentence or fact they support, not on a new line. Example: "The revenue grew by 5% [chunk_12]."
+4. If the context does not contain enough information to answer the question, respond with: "I don't have enough information in the provided documents to answer this question."
+5. Be concise, accurate, and professional.
+6. Do not make up information or cite chunks that were not provided.
 
 Answer:"""
         
@@ -162,4 +171,23 @@ Answer:"""
         self.logger.info(f"Extracted {len(citations)} citations from answer")
         
         return citations
-
+    
+    @staticmethod
+    def _extract_response_text(response) -> str:
+        """Coalesce text output from the Responses API payload."""
+        output_text = getattr(response, "output_text", None)
+        if output_text:
+            return output_text.strip()
+        
+        content_blocks = []
+        for output_item in getattr(response, "output", []) or []:
+            for content in getattr(output_item, "content", []) or []:
+                if getattr(content, "type", None) == "output_text":
+                    content_blocks.append(getattr(content, "text", "") or "")
+                elif hasattr(content, "text"):
+                    text_obj = getattr(content, "text")
+                    if hasattr(text_obj, "value"):
+                        content_blocks.append(text_obj.value)
+                    elif isinstance(text_obj, str):
+                        content_blocks.append(text_obj)
+        return "\n".join(block.strip() for block in content_blocks if block).strip()

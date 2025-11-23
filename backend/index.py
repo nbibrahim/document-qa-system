@@ -7,7 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Dict
 
-from api.utils import config, app_logger
+from utils import config, app_logger
 
 # Validate configuration on startup
 try:
@@ -36,7 +36,7 @@ app.add_middleware(
 )
 
 # Include routers
-from api.routes import documents_router, query_router
+from routes import documents_router, query_router
 app.include_router(documents_router)
 app.include_router(query_router)
 

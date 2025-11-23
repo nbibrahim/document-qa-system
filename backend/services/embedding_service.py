@@ -5,7 +5,7 @@ Embedding service using OpenAI API.
 import time
 from typing import List
 from openai import OpenAI
-from api.utils import config, app_logger
+from utils import config, app_logger
 
 
 class OpenAIEmbedder:
@@ -13,7 +13,8 @@ class OpenAIEmbedder:
     
     def __init__(self):
         self.client = OpenAI(api_key=config.OPENAI_API_KEY)
-        self.model = "text-embedding-3-large"
+        # Upstash index configured for 1536 dimensions, so use text-embedding-3-small.
+        self.model = "text-embedding-3-small"
         self.logger = app_logger
     
     def embed(self, text: str, retry_count: int = 3) -> List[float]:

@@ -4,8 +4,8 @@ Chunk builder service for creating layout-aware document chunks.
 
 import tiktoken
 from typing import List, Dict, Any
-from api.models import ChunkMetadata
-from api.utils import config, app_logger
+from models import ChunkMetadata
+from utils import config, app_logger
 
 
 class ChunkBuilder:
@@ -13,7 +13,7 @@ class ChunkBuilder:
     
     def __init__(self, max_tokens: int = None):
         self.max_tokens = max_tokens or config.MAX_CHUNK_TOKENS
-        self.tokenizer = tiktoken.encoding_for_model("gpt-4")
+        self.tokenizer = self._resolve_tokenizer()
         self.logger = app_logger
     
     def build_chunks(
@@ -120,6 +120,17 @@ class ChunkBuilder:
         )
         
         return chunks
+    
+    @staticmethod
+    def _resolve_tokenizer():
+        """
+        GPT-5-mini shares the cl100k_base tokenizer; fall back gracefully if the
+        named encoding is unavailable in the current tiktoken build.
+        """
+        try:
+            return tiktoken.encoding_for_model("gpt-5-mini")
+        except Exception:
+            return tiktoken.get_encoding("cl100k_base")
     
     def _create_chunk(
         self,
